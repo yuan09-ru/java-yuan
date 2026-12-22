@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Java 冒险学院</title>
+<style>
+:root{--ink:#35445a;--muted:#71839a;--pink:#f7c7da;--pink2:#fff0f6;--blue:#eaf4ff;--mint:#e2f6ed;--purple:#eee7ff;--orange:#fff0df;--line:#e5eaf1;--green:#27885c;--red:#c94f55}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#f1f7ff,#fff4f8 55%,#f2fff8);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);min-height:100vh;padding:22px 14px}
+.app{max-width:720px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:clamp(24px,5vw,34px);margin:0;color:#587eaa}.sub{color:var(--muted);margin:6px 0 18px;font-size:14px}
+.pill{background:white;border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:13px;color:#647b95}
+.stats{display:flex;gap:8px;flex-wrap:wrap}.progress{height:10px;background:#dfe9f5;border-radius:99px;overflow:hidden;margin:12px 0 18px}.bar{height:100%;width:0;background:linear-gradient(90deg,#83d4b4,#9cc8f4);transition:width .25s}
+.panel{background:rgba(255,255,255,.88);border:1px solid #e7edf5;border-radius:22px;padding:clamp(17px,4vw,26px);box-shadow:0 10px 30px #91a9c51a}
+.meta{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.chapter{background:var(--purple);color:#715e9c;border-radius:999px;padding:7px 11px;font-size:13px}
+.question{background:var(--pink2);border:1px solid #f8dce8;border-radius:17px;padding:18px;margin:10px 0 16px;font-size:19px;font-weight:700;line-height:1.55}
+.options{display:grid;gap:10px}.option{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:15px;padding:13px 14px;color:var(--ink);font-size:16px;cursor:pointer;transition:.15s}
+.option:focus-visible,button:focus-visible{outline:3px solid #a9c9f4;outline-offset:2px}.letter{width:30px;height:30px;flex:0 0 30px;border-radius:50%;display:grid;place-items:center;background:var(--pink);color:#985b77;font-weight:800}
+.option.selected{background:#fff0f6;border-color:#e99cbd}.option.correct{background:#e2f6eb;border-color:#64bd8d}.option.wrong{background:#fff0f0;border-color:#df8888}.option:disabled{cursor:default}
+.feedback{margin-top:16px;padding:15px;border-radius:15px;line-height:1.55}.feedback.good{background:var(--mint)}.feedback.bad{background:#fff0f0}.feedback h3{margin:0 0 8px}.explain{font-size:14px;margin:6px 0}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:17px}
+button.primary,button.secondary{border:0;border-radius:13px;padding:13px 18px;font-size:15px;font-weight:700;cursor:pointer}
+.primary{background:#78bfa4;color:#fff;flex:1}.primary:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#edf3fa;color:#526b85}
+.footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:16px}
+.hidden{display:none}.result{text-align:center;padding:18px}.result .big{font-size:48px}.result h2{color:#4c9b76}.result p{line-height:1.7}
+@media(max-width:480px){body{padding:14px 10px}.option{font-size:15px;padding:12px}.question{font-size:18px}}
+</style>
+</head>
+<body>
+<main class="app">
+  <div class="top"><div><h1>🌈 Java 冒险学院</h1><p class="sub">一步一步闯关，慢慢把 Java 学会。</p></div><div class="stats"><span class="pill" id="xp">⭐ XP：0</span><span class="pill" id="score">答对 0 · 答错 0</span></div></div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <section class="panel" id="game">
+    <div class="meta"><span class="chapter" id="chapter"></span><span class="pill" id="counter"></span></div>
+    <div class="question" id="question"></div>
+    <div class="options" id="options"></div>
+    <div id="feedback" class="feedback hidden" aria-live="polite"></div>
+    <div class="actions"><button class="primary" id="confirm" disabled>确认答案</button><button class="secondary hidden" id="next">下一题 →</button></div>
+    <div class="footer"><span>不限时 · 答错不扣分</span><button class="secondary" id="restart" style="padding:8px 11px;font-size:12px">重新开始</button></div>
+  </section>
+  <section class="panel result hidden" id="result"><div class="big">🏆</div><h2>恭喜完成80题！</h2><p id="summary"></p><button class="primary" id="again">再挑战一次</button></section>
+</main>
+<script>
+const chapters=["Java入门与开发环境","变量、数据类型与运算符","条件判断与分支结构","循环结构","面向对象基础","一维数组与综合挑战"];
+const raw=[
+[0,"Java程序通常经过什么步骤才能运行？",["直接运行源代码","先编译，再运行","先打包，再编辑","只需要安装文本编辑器"],1,["Java源代码通常不能直接由JVM执行。","正确：先将源代码编译，再运行字节码。","打包不是每次运行的必要步骤。","文本编辑器不能代替编译和运行环境。"]],
+[0,"JDK的全称是什么？",["Java Development Kit","Java Design Key","Java Data Kernel","Java Desktop Kit"],0,["正确：JDK是Java开发工具包。","不是Java设计密钥。","不是Java数据内核。","不是Java桌面工具包。"]],
+[0,"安装JDK后，通常不需要再单独安装哪个环境？",["操作系统","JRE","文本编辑器","显示器驱动"],1,["操作系统仍然需要。","正确：JDK中包含JRE。","编辑器是可选工具。","显示器驱动与此无关。"]],
+[0,"JVM指的是什么？",["Java虚拟机","Java变量管理器","Java编译器","Java开发网站"],0,["正确：JVM是Java Virtual Machine。","不是变量管理器。","编译器是另一种工具。","不是网站。"]],
+[0,"Java跨平台特性主要依靠什么实现？",["不同颜色的代码","JVM","更大的内存","文件夹名称"],1,["颜色不影响平台兼容性。","正确：不同平台上的JVM负责执行Java字节码。","内存大小不是跨平台原理。","文件夹名称无关。"]],
+[0,"Java SE主要面向哪类平台？",["标准版应用","只面向手机","只面向智能卡","只面向游戏主机"],0,["正确：Java SE是Java标准版。","手机不是它唯一的用途。","不是Java SE的定义。","不是只面向游戏主机。"]],
+[0,"JRE主要用于什么？",["开发Java程序","运行Java程序","编写PPT","制作图片"],1,["开发通常需要JDK。","正确：JRE提供运行Java程序所需的环境。","与PPT无关。","与图片制作无关。"]],
+[0,"Java EE主要面向哪类应用环境？",["企业级应用","只做计算器","只做手机壁纸","只做文字排版"],0,["正确：Java EE面向企业环境下的应用开发。","范围过窄。","不是其定义。","不是其定义。"]],
+[0,"Java ME主要面向什么？",["移动终端等小型设备","超级计算机专用系统","网页排版软件","数据库表格"],0,["正确：Java ME面向移动终端等小型设备。","不是专指超级计算机。","不是排版软件。","不是表格。"]],
+[0,"JDK中包含哪项开发工具？",["javac编译工具","画图工具","视频播放器","浏览器插件"],0,["正确：javac是Java编译工具。","不是JDK核心开发工具。","不是。","不是。"]],
+[1,"下面哪一个是Java基本数据类型？",["String","int","Scanner","System"],1,["String是类，不是基本数据类型。","正确：int是整数基本类型。","Scanner是类。","System是类。"]],
+[1,"声明一个整数变量age，正确的是？",["age int;","int age;","integer age;","var = age;"],1,["类型和变量名顺序错误。","正确：数据类型在前，变量名在后。","integer不是Java基本类型名称。","语法不完整。"]],
+[1,"下面哪个变量名合法？",["2score","my-name","my_score","class"],2,["不能以数字开头。","连字符-不能用于标识符。","正确：下划线可以用于标识符。","class是关键字。"]],
+[1,"Java中用于表示单个字符的基本类型是？",["String","char","boolean","double"],1,["String是字符串类。","正确：char表示字符。","boolean表示布尔值。","double表示双精度浮点数。"]],
+[1,"boolean类型通常可以保存什么值？",["0和1","true和false","任意字符串","小数"],1,["Java boolean不是用0和1直接表示的。","正确：boolean只有true和false。","不能保存任意字符串。","不能保存小数。"]],
+[1,"表达式 7 / 2 的结果是？",["3","3.5","4","2"],0,["正确：两个操作数都是整数，结果为整数3。","整数除法不会自动得到3.5。","不是四舍五入。","不是2。"]],
+[1,"表达式 7.0 / 2 的结果是？",["3","3.5","4","2"],1,["有浮点数参与运算。","正确：结果为3.5。","不是取整。","不是2。"]],
+[1,"哪个运算符表示相等比较？",["=","==","!=","+="],1,["=用于赋值。","正确：==用于比较是否相等。","!=表示不等于。","+=表示加后赋值。"]],
+[1,"哪个运算符表示逻辑与（短路与）？",["||","!","&&","^"],2,["||是短路或。","!是逻辑非。","正确：&&是短路与。","^是异或。"]],
+[1,"表达式 !true 的结果是？",["true","false","0","null"],1,["逻辑非会取反。","正确：!true为false。","boolean结果不是整数0。","不是null。"]],
+[1,"后置自增 i++ 的特点是？",["先加1再取值","先取值再加1","减1","乘以2"],1,["这是前置自增的特点。","正确：后置自增先参与当前表达式，再加1。","减1是自减。","不是乘法。"]],
+[1,"前置自增 ++i 的特点是？",["先取值再加1","先加1再取值","不改变变量","减1"],1,["这是后置自增的特点。","正确：前置自增先加1再参与表达式。","会改变变量。","不是自减。"]],
+[1,"将int值赋给double变量，通常会发生什么？",["自动类型转换","必然报错","转换成字符串","变量被删除"],0,["正确：int可以自动转换为double。","这种扩大范围的转换通常允许。","不会变成字符串。","变量不会被删除。"]],
+[1,"三元运算符的基本形式是？",["条件 ? 值1 : 值2","条件 : 值1 ? 值2","if ? else","条件 && 值"],0,["正确：条件为真取值1，否则取值2。","顺序错误。","不是三元表达式形式。","不是三元运算符。"]],
+[1,"关系运算符的结果通常是什么类型？",["int","String","boolean","char"],2,["不是整数类型。","不是字符串。","正确：比较结果为boolean。","不是字符类型。"]],
+[2,"if语句主要用于什么？",["循环重复执行","根据条件进行判断","创建数组","定义类"],1,["循环由循环结构完成。","正确：if根据条件决定是否执行语句。","不是数组创建语法。","不是定义类。"]],
+[2,"if条件表达式的结果应是什么类型？",["int","double","boolean","String"],2,["不是整数。","不是浮点数。","正确：条件表达式应得到boolean值。","不是字符串。"]],
+[2,"当if条件为false且没有else时，会怎样？",["执行if代码块","跳过if代码块","程序必然报错","自动循环"],1,["条件不成立，不执行。","正确：跳过if代码块继续执行后续语句。","不必然报错。","不会自动循环。"]],
+[2,"多个条件依次判断，常用哪种结构？",["if-else if-else","只有while","只有数组","new"],0,["正确：可按顺序检查多个条件。","while用于循环。","数组用于存储数据。","new用于创建对象等。"]],
+[2,"switch结构适合处理哪种判断？",["等值匹配多个情况","任意复杂范围比较","循环次数控制","数组排序"],0,["正确：switch常用于多个等值分支。","范围判断通常用if更合适。","循环次数不是switch用途。","排序不是switch用途。"]],
+[2,"switch中没有匹配的case时，通常执行哪个分支？",["case 0","break","default","continue"],2,["只有匹配case 0才执行。","break用于跳出结构。","正确：没有匹配项时执行default（若存在）。","continue用于循环控制。"]],
+[2,"switch中break的常见作用是？",["结束当前switch分支并跳出","重新开始程序","声明变量","创建对象"],0,["正确：break可防止继续贯穿执行后续case。","不会重启程序。","不是声明变量。","不是创建对象。"]],
+[2,"判断一个年份是否为闰年，常见规则之一是？",["能被4整除且不能被100整除","只要是偶数","只要能被3整除","年份末尾必须是0"],0,["正确：这是普通闰年条件；整百年还需能被400整除。","偶数不一定是闰年。","能被3整除无关。","末尾为0也不够。"]],
+[2,"if(a > 0)中的a > 0是什么？",["赋值表达式","条件表达式","类名","方法声明"],1,["不是赋值。","正确：它比较a是否大于0，结果为boolean。","不是类名。","不是方法声明。"]],
+[2,"else通常与什么结构配对？",["if","class","import","package"],0,["正确：else与if条件判断配合使用。","class定义类。","import导入类型。","package声明包。"]],
+[2,"switch中的case后面通常跟着什么？",["常量值","while循环条件","变量类型","类对象"],0,["正确：case后面是用于匹配的常量值。","不是while条件。","不是变量类型。","不是对象。"]],
+[2,"如果多个if条件互相独立，可能使用什么？",["多个if语句","只能使用switch","只能使用数组","只能使用break"],0,["正确：独立条件可以使用多个if分别判断。","switch并非唯一选择。","数组无关。","break不能代替条件判断。"]],
+[3,"循环结构的主要作用是什么？",["重复执行代码","只声明变量","只创建对象","只输出一次"],0,["正确：循环用于重复执行满足条件的代码。","不是变量声明。","不是对象创建。","不局限于输出一次。"]],
+[3,"for循环通常包含哪三个部分？",["初始化、条件、更新","类、对象、方法","输入、输出、保存","开始、暂停、结束"],0,["正确：for常见结构包含初始化、循环条件和更新表达式。","这是面向对象概念。","不是for结构。","不是语法组成。"]],
+[3,"while循环会在什么时候判断条件？",["循环体执行前","循环体执行后","程序结束后","只判断一次且不再判断"],0,["正确：while先判断条件，再决定是否执行循环体。","这是do-while的特点。","不是程序结束后。","每轮都会判断。"]],
+[3,"while条件一开始就是false，循环体执行几次？",["0次","1次","2次","无限次"],0,["正确：while先判断，false时一次也不执行。","这是do-while可能的情况。","不会执行两次。","不会无限执行。"]],
+[3,"do-while循环至少执行几次？",["0次","1次","2次","取决于变量类型"],1,["do-while先执行循环体。","正确：至少执行一次。","不保证两次。","与变量类型无关。"]],
+[3,"循环中break的作用是？",["跳过本次循环","跳出当前循环","继续执行本次循环剩余代码","变量加1"],1,["跳过本次循环通常是continue。","正确：break终止当前循环。","不是continue的作用。","不是自增。"]],
+[3,"循环中continue的作用是？",["结束整个程序","跳出所有循环","结束本次循环，进入下一轮判断","停止编译"],2,["不会结束程序。","不等同于跳出所有循环。","正确：结束当前这一次循环，继续下一轮。","与编译无关。"]],
+[3,"循环嵌套指什么？",["一个循环写在另一个循环里面","两个变量相加","循环中不能有if","程序重复编译"],0,["正确：内层循环位于外层循环的代码块中。","不是循环嵌套。","循环中可以有if。","不是重复编译。"]],
+[3,"外层循环执行1轮，内层循环执行3轮，输出语句在内层循环中，会输出几次？",["1次","2次","3次","4次"],2,["不是1次。","不是2次。","正确：内层循环完整执行3次。","不是4次。"]],
+[3,"for(int i=1;i<=5;i++)循环正常执行几轮？",["4轮","5轮","6轮","无限轮"],1,["1到5包含5个整数。","正确：共5轮。","条件是小于等于5，不是小于6。","i会递增到条件不成立。"]],
+[3,"for循环中i++通常起什么作用？",["更新循环变量","结束程序","声明类","比较字符串"],0,["正确：每轮后更新i。","不是结束程序。","不是声明类。","不是字符串比较。"]],
+[3,"下面哪个循环适合已知循环次数的情况？",["for","if","switch","new"],0,["正确：for循环常用于次数较明确的场景。","if用于条件判断。","switch用于分支选择。","new用于创建对象。"]],
+[3,"若循环变量一直不改变，且条件始终为true，可能发生什么？",["循环正常结束","无限循环","自动跳出","自动变成false"],1,["没有更新变量时不一定能结束。","正确：条件持续为true可能导致无限循环。","不会自动跳出。","不会自动变成false。"]],
+[3,"代码中continue执行后，当前轮剩余语句通常会怎样？",["继续执行","被跳过","重复执行","全部编译失败"],1,["continue会改变当前轮流程。","正确：跳过本轮剩余语句，进入下一轮循环判断。","不会重复执行。","不会导致编译失败。"]],
+[3,"外层循环7轮，内层循环每轮3次，内层语句共执行多少次？",["10","18","21","24"],2,["7+3不是总次数。","不是18。","正确：7×3=21次。","不是24。"]],
+[4,"面向对象程序设计常用什么作为核心概念？",["类和对象","只有变量","只有循环","只有运算符"],0,["正确：类和对象是面向对象基础。","变量只是程序元素之一。","循环不是核心概念。","运算符不是核心概念。"]],
+[4,"类可以理解为？",["对象的模板","一个具体变量值","循环条件","运算结果"],0,["正确：类描述对象的属性和行为。","不是单个变量值。","不是循环条件。","不是运算结果。"]],
+[4,"对象通常是类的什么？",["实例","关键字","运算符","注释"],0,["正确：对象是类的实例。","不是关键字。","不是运算符。","不是注释。"]],
+[4,"使用new Pet()通常表示什么？",["创建Pet对象","删除Pet类","调用循环","导入包"],0,["正确：new用于创建对象实例。","不会删除类。","不是循环。","不是导入包。"]],
+[4,"引用对象的属性通常使用哪个符号？",["#",".","@",":"],1,["#不是成员访问符。","正确：使用点号访问对象成员。","@不是成员访问符。",":不是成员访问符。"]],
+[4,"调用对象的方法通常写成什么形式？",["对象名.方法名()","对象名#方法名","方法名=对象名","new方法名"],0,["正确：通过对象名、点号和方法调用形式访问。","符号错误。","不是调用语法。","不是正确语法。"]],
+[4,"封装的主要思想是什么？",["把数据和操作组织起来并控制访问","把所有代码删除","只使用循环","禁止创建对象"],0,["正确：封装有助于隐藏内部实现并控制访问。","不是删除代码。","与循环无关。","封装不禁止创建对象。"]],
+[4,"对象的属性通常描述什么？",["对象的状态或特征","程序运行速度","编译器版本","文件夹位置"],0,["正确：属性描述对象的数据特征。","不是运行速度。","不是编译器版本。","不是文件夹位置。"]],
+[4,"对象的方法通常描述什么？",["对象的行为","对象的颜色代码","文件大小","变量名长度"],0,["正确：方法表示对象可以执行的行为。","不只描述颜色。","不是文件大小。","不是变量名长度。"]],
+[4,"Pet mypet = new Pet();中mypet是什么？",["类名","对象变量名","关键字","方法名"],1,["Pet是类名。","正确：mypet是引用新建对象的变量名。","new才是关键字。","不是方法名。"]],
+[4,"mypet.age = 3;通常表示什么？",["给对象的age属性赋值","调用age方法","创建新类","结束程序"],0,["正确：通过点号给属性赋值。","没有括号，不是方法调用。","不是创建类。","不会结束程序。"]],
+[4,"mypet.showInfo();通常表示什么？",["访问属性","调用showInfo方法","声明变量","创建数组"],1,["不是属性赋值。","正确：括号表示方法调用。","不是变量声明。","不是数组创建。"]],
+[4,"面向对象方法的优势之一是什么？",["提高代码复用和维护性","保证程序没有错误","不需要编译","不需要变量"],0,["正确：合理设计有助于复用和维护。","不能保证绝对没有错误。","Java仍需要编译流程。","程序仍会使用变量。"]],
+[5,"数组主要用于什么？",["存储多个同类型数据","存储任意类型混合数据","定义方法","创建包"],0,["正确：数组用于存储一组同类型元素。","Java数组元素类型一致。","不是定义方法。","不是创建包。"]],
+[5,"Java数组下标通常从几开始？",["0","1","-1","取决于数组长度"],0,["正确：第一个元素下标为0。","不是从1开始。","-1不是合法元素下标。","起始下标固定为0。"]],
+[5,"数组长度为5时，最后一个元素的下标是？",["5","4","6","1"],1,["5是长度，不是最后下标。","正确：下标从0开始，所以最后下标为4。","越界。","这是第二个元素的下标。"]],
+[5,"获取数组长度通常使用哪个属性？",["size()","length","count()","width"],1,["size()不是数组的length属性。","正确：数组使用length属性。","count()不是数组属性。","width不是数组长度。"]],
+[5,"创建一个包含5个int元素的数组，正确的是？",["int[] a = new int[5];","int a = new int[5];","array a = 5;","int[5] a;"],0,["正确：这是常见的数组声明并创建方式。","左侧类型不匹配。","array不是Java类型关键字。","声明语法错误。"]],
+[5,"访问数组第一个元素应使用哪个下标？",["1","0","-1","length"],1,["下标1是第二个元素。","正确：第一个元素下标为0。","-1越界。","length表示长度，不是首元素下标。"]],
+[5,"遍历数组常见的方式是？",["for循环","只能用switch","只能用if","只能用new"],0,["正确：for循环常用于按下标遍历数组。","switch不是遍历工具。","if不是循环。","new用于创建对象或数组。"]],
+[5,"增强型for循环常用于什么？",["依次访问数组元素","修改数组长度","声明类","结束程序"],0,["正确：增强型for可依次访问数组中的元素。","数组长度创建后固定。","不是声明类。","不会结束程序。"]],
+[5,"Arrays.sort(a)常见作用是什么？",["升序排序数组","删除数组","倒序输出必然发生","查找最大值并删除"],0,["正确：Arrays.sort可对数组进行升序排序。","不会删除数组。","默认不是降序。","不会删除最大值。"]],
+[5,"线性查找通常怎样查找目标值？",["逐个比较元素","直接修改数组长度","只比较最后一个元素","先删除所有元素"],0,["正确：从元素序列中逐个比较寻找目标。","不修改长度。","不只比较最后一个。","不会先删除元素。"]],
+[5,"数组遍历中，i通常表示什么？",["当前元素下标","数组类型","数组长度的固定值","类名"],0,["正确：常用i作为循环下标。","不是数组类型。","i会变化，不是长度。","不是类名。"]],
+[5,"int[] nums = {2,4,6}; nums.length的值是？",["2","3","4","6"],1,["2是第一个元素。","正确：数组有3个元素。","4是第二个元素。","6是第三个元素。"]],
+[5,"若数组a长度为4，访问a[4]会怎样？",["访问最后一个元素","数组下标越界","自动返回0","自动扩容"],1,["最后一个元素下标是3。","正确：a[4]超出有效下标范围。","不会自动返回0。","数组不会自动扩容。"]],
+[5,"完整遍历数组a的常见for循环条件是？",["i < a.length","i <= a.length","i > a.length","i == a.length"],0,["正确：从0遍历到length-1。","会访问越界下标。","条件方向不合适。","通常只在等于长度时成立。"]],
+[5,"数组求最大值时，常见做法是？",["先假设一个元素最大，再逐个比较","只看第一个元素","把所有元素相乘","直接使用length"],0,["正确：逐个比较并更新最大值。","不能保证第一个最大。","乘积不是最大值。","length是数组长度。"]]
+];
+const questions=raw.map((r,i)=>({chapter:r[0],q:r[1],opts:r[2],answer:r[3],explain:r[4]}));
+let index=0,selected=-1,checked=false,xp=0,right=0,wrong=0;
+const $=id=>document.getElementById(id);
+function render(){
+ if(index>=questions.length){finish();return}
+ const q=questions[index];
+ $("chapter").textContent=`第${q.chapter+1}关 · ${chapters[q.chapter]}`;
+ $("counter").textContent=`${index+1} / ${questions.length}`;
+ $("question").textContent=`第 ${index+1} 题｜${q.q}`;
+ $("bar").style.width=`${index/questions.length*100}%`;
+ $("xp").textContent=`⭐ XP：${xp}`;$("score").textContent=`答对 ${right} · 答错 ${wrong}`;
+ $("options").innerHTML="";
+ q.opts.forEach((opt,i)=>{
+  const b=document.createElement("button");b.className="option";b.type="button";
+  b.innerHTML=`<span class="letter">${"ABCD"[i]}</span><span></span>`;b.querySelector("span+span").textContent=opt;
+  if(selected===i)b.classList.add("selected");
+  if(checked&&i===q.answer)b.classList.add("correct");
+  if(checked&&i===selected&&selected!==q.answer)b.classList.add("wrong");
+  b.disabled=checked;b.addEventListener("click",()=>{selected=i;renderOptionsOnly()});$("options").appendChild(b);
+ });
+ $("feedback").classList.add("hidden");$("feedback").innerHTML="";
+ $("confirm").classList.remove("hidden");$("confirm").disabled=true;
+ $("next").classList.add("hidden");
+ $("bar").style.width=`${index/questions.length*100}%`;
+}
+function renderOptionsOnly(){
+ const q=questions[index];[...$("options").children].forEach((b,i)=>{b.classList.toggle("selected",i===selected)});
+ $("confirm").disabled=selected<0;
+}
+$("confirm").addEventListener("click",()=>{
+ if(selected<0||checked)return;checked=true;const q=questions[index],ok=selected===q.answer;
+ if(ok){xp+=10;right++}else{wrong++}
+ $("xp").textContent=`⭐ XP：${xp}`;$("score").textContent=`答对 ${right} · 答错 ${wrong}`;
+ [...$("options").children].forEach((b,i)=>{b.disabled=true;b.classList.remove("selected");if(i===q.answer)b.classList.add("correct");if(i===selected&&!ok)b.classList.add("wrong")});
+ const f=$("feedback");f.className=`feedback ${ok?"good":"bad"}`;
+ f.innerHTML=`<h3>${ok?"🎉 答对啦！+10 XP":"🌱 没关系，再理解一下！"}</h3><strong>四个选项解析：</strong>`+q.explain.map((t,i)=>`<p class="explain"><b>${"ABCD"[i]}.</b> ${t}</p>`).join("");
+ $("confirm").classList.add("hidden");$("next").classList.remove("hidden");$("next").textContent=index===questions.length-1?"查看通关结果":"下一题 →";
+});
+$("next").addEventListener("click",()=>{index++;selected=-1;checked=false;render()});
+function finish(){
+ $("game").classList.add("hidden");$("result").classList.remove("hidden");$("bar").style.width="100%";
+ $("summary").textContent=`你完成了全部 ${questions.length} 道题！答对 ${right} 题，答错 ${wrong} 题，获得 ${xp} XP。每一次尝试都算数，做得很棒！`;
+}
+function restart(){index=0;selected=-1;checked=false;xp=0;right=0;wrong=0;$("result").classList.add("hidden");$("game").classList.remove("hidden");render()}
+$("restart").addEventListener("click",restart);$("again").addEventListener("click",restart);
+render();
+</script>
+</body>
+</html>
